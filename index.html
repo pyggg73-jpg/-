@@ -135,7 +135,7 @@ function star(x,parent){
  const paint=()=>{const on=stars.has(x.t);b.textContent=on?"★":"☆";b.setAttribute("aria-pressed",on);b.setAttribute("aria-label","星マーク")};
  b.onclick=()=>{stars.has(x.t)?stars.delete(x.t):stars.add(x.t);paint();try{localStorage.setItem("nengo-stars",JSON.stringify([...stars]))}catch(e){}};paint();
 }
-const H={kind:0,m:0,rank:2,from:0,to:9,by:0,tl:0,cf:0,ct:7,n:10};
+const H={kind:0,m:0,rank:2,from:0,to:9,by:0,tl:0,reg:2,cf:0,ct:7,n:10};
 const between=(v,a,b)=>v>=Math.min(a,b)&&v<=Math.max(a,b);
 const inRange=q=>H.by?between(q.ch,H.cf,H.ct):between(q.e,H.from,H.to);
 function home(){
@@ -144,8 +144,9 @@ function home(){
  const hero=el("header","","hero"),ht=el("div","","",null,hero);
  el("h1","年号暗記","",null,ht);el("p",`都立入試 歴史 ・ ${ALL.length}問収録`,"",null,ht);el("button","‹ 教科","seal",top_,hero);
  const seg=(labels,cur,cls,pick,p)=>{const r=el("div","",cls,null,p);const bs=labels.map((t,i)=>{const b=el("button","",i==cur?"on":"",()=>{pick(i);bs.forEach((x,k)=>{x.className=k==i?"on":"";x.setAttribute("aria-pressed",k==i)});hush()},r);b.setAttribute("aria-pressed",i==cur);(Array.isArray(t)?t:[t]).forEach(s=>el("span",s,"",null,b));return b})};
- let sub,mr;
- seg([["当","年号・出来事当て"],["並","並べ替え"]],H.m==1?1:0,"tiles",i=>{H.m=i?1:H.kind;sub.hidden=!!i;mr.hidden=!!i});
+ let sub,mr,rg;
+ seg([["当","年号・出来事当て"],["並","並べ替え"]],H.m==1?1:0,"tiles",i=>{H.m=i?1:H.kind;sub.hidden=!!i;mr.hidden=!!i;rg.hidden=!i});
+ rg=el("div","","");rg.hidden=H.m!=1;seg(["日本史","世界史","両方"],H.reg,"seg",i=>H.reg=i,rg);
  sub=el("div","","sub2");sub.hidden=H.m==1;
  const kinds=[["年号を当てる",0],["出来事を当てる",2]].map(([t,v])=>{const b=el("button",t,H.kind==v?"on":"",()=>{H.kind=H.m=v;kinds.forEach(([x,w])=>{x.className=w==v?"on":"";x.setAttribute("aria-pressed",w==v)});hush()},sub);b.setAttribute("aria-pressed",H.kind==v);return[b,v]});
  const set=el("section","","panel");
@@ -157,9 +158,9 @@ function home(){
   return row});
  const go=memo=>{ // true=暗記、"star"=★だけ暗記、0=年代順 1=ランダム全問 2=ランダム指定数
   const m=H.m,only=memo==="star",isMemo=memo===true||only,lo=Math.min(H.from,H.to),hi=Math.max(H.from,H.to);
-  const pool=ALL.filter(q=>only?stars.has(q.t):(isMemo||m!=0||!q.c)&&(H.rank==2||q.r==H.rank+1)&&inRange(q));
+  const pool=ALL.filter(q=>only?stars.has(q.t):(isMemo||m!=0||!q.c)&&(H.rank==2||q.r==H.rank+1)&&inRange(q)&&(m!=1||inReg(q)));
   if(!pool.length){msg.textContent=!ALL.length?"出来事がまだ登録されていません。":only?"まだ星がありません。暗記モードで☆を押してください。":"この条件の問題はありません。";return}
-  if(!isMemo&&m==1&&!pool.some(q=>new Set(ALL.filter(x=>x.e==q.e).map(x=>x.y)).size>=4)){msg.textContent="並べ替えには4つ以上の年が必要です。";return}
+  if(!isMemo&&m==1&&!pool.some(q=>new Set(ALL.filter(x=>inReg(x)&&gkey(x)==gkey(q)).map(x=>x.y)).size>=4)){msg.textContent="並べ替えには4つ以上の年が必要です。";return}
   const sorted=[...pool].sort((a,b)=>(H.by?a.ch-b.ch:0)||a.y-b.y);
   S={m,memo:isMemo,mode:memo,count:H.n,pool,sorted,i:0,ok:0};build();show();
  };
@@ -469,6 +470,11 @@ function deep(){
  });
  scrollTo(0,0);
 }
+// 世界史の出来事の見分け(第1章はすべて世界史)
+const WORLD=/隋が中国|唐が中国|唐がほろび|新羅が|高麗が|宋\(北宋\)|チンギス|フビライ|明が建国|朝鮮国を|十字軍|ルネサンス|コロンブス|バスコ|ルターが|マゼラン|無敵艦隊|ピューリタン|清の中国支配|名誉革命|権利章典|アメリカ独立|フランス革命|ナポレオン|アヘン戦争|南京条約|太平天国|クリミア|インド大反乱|南北戦争|奴隷解放|ドイツが統一される|義和団|辛亥|中華民国|三国同盟を結ぶ|三国協商|第一次世界大戦|ロシア革命|三・一|ベルサイユ|国際連盟が発足|ワシントン会議|ソビエト|世界恐慌|ロンドン海軍|ナチス|ニューディール|第二次世界大戦|国際連合が発足|NATO|中華人民|朝鮮戦争|アジア・アフリカ|部分的核|ベトナム|核拡散|イラン・イラク|東西ドイツ|ソ連が解体|ヨーロッパ連合|同時多発/;
+const isW=q=>q.ch==0||(WORLD.test(q.t)&&!q.t.startsWith("日独伊"));
+const WP=["古代","中世","近世","近代","現代"],wp=y=>[477,1492,1776,1914].filter(b=>y>=b).length;
+const gkey=q=>H.reg==1?wp(q.y):q.e,inReg=q=>H.reg==2||isW(q)==(H.reg==1);
 function build(){
  const {m,memo,mode,pool,sorted}=S;
  if(memo){S.list=sorted;S.len=m==1?Math.ceil(pool.length/4):pool.length;return}
@@ -476,8 +482,8 @@ function build(){
  if(m==1){
   const make=src=>{const gs=[];
    ERAS.forEach((_,e)=>{const own=[];
-    src.filter(x=>x.e==e).forEach(x=>{let g=own.find(g=>g.length<4&&!g.some(s=>s.y==x.y));if(!g)own.push(g=[]);g.push(x)});
-    own.forEach(g=>{shuf(pool.filter(x=>x.e==e)).concat(shuf(ALL.filter(x=>x.e==e))).forEach(x=>{if(g.length<4&&!g.some(s=>s.y==x.y))g.push(x)});if(g.length==4)gs.push(g)});
+    src.filter(x=>gkey(x)==e).forEach(x=>{let g=own.find(g=>g.length<4&&!g.some(s=>s.y==x.y));if(!g)own.push(g=[]);g.push(x)});
+    own.forEach(g=>{shuf(pool.filter(x=>gkey(x)==e)).concat(shuf(ALL.filter(x=>inReg(x)&&gkey(x)==e))).forEach(x=>{if(g.length<4&&!g.some(s=>s.y==x.y))g.push(x)});if(g.length==4)gs.push(g)});
    });return gs};
   let groups=make(mode==0?sorted:shuf(pool));
   if(mode!=0)groups=shuf(groups);
@@ -509,7 +515,7 @@ function show(){
   const b=el("button","答える","main",check,r);inp.onkeydown=e=>{if(e.key=="Enter"&&!e.isComposing){e.preventDefault();check()}};inp.focus();
  }else if(S.m==1){
   const set=shuf(q);
-  el("p",`${ERAS[set[0].e][0]}:古い順にタップしてください`,"q");const picked=[];
+  el("p",`${H.reg==1?"世界史・"+WP[wp(set[0].y)]:ERAS[set[0].e][0]}:古い順にタップしてください`,"q");const picked=[];
   const btns=set.map(x=>{const b=el("button",x.t,"opt",()=>{if(picked.includes(x))return;picked.push(x);b.textContent=`${picked.length}番目 ${x.t}`;b.disabled=true;
    if(picked.length==4){reset.remove();const ans=[...set].sort((a,b)=>a.y-b.y);el("h2","正しい順番");const ol=el("div","","order");
     ans.forEach((a,i)=>{const mine=picked.indexOf(a),hit=mine==i,row=el("div","",hit?"hit":"miss",null,ol);
